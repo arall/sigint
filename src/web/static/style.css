@@ -378,8 +378,15 @@ tr:last-child td {
 
 /* Kiosk display (cage/Wayland on the Pi has no cursor-hide knob, and
    unclutter is X11-only). Scoped to ?kiosk=1 so remote dashboard
-   viewers keep their cursor; only the local kiosk Chromium sets it. */
+   viewers keep their cursor; only the local kiosk Chromium sets it.
+
+   NOTE: plain `cursor: none` is IGNORED by Chromium under Ozone/Wayland
+   (it reports `none` in computed style but keeps drawing the built-in
+   arrow surface; the compositor can't override a client-attached cursor,
+   and Chromium ignores XCURSOR_THEME on this build). The reliable fix is
+   to hand Chromium a real-but-invisible cursor: a 1x1 transparent PNG
+   data-URI. It builds a cursor surface that happens to render nothing. */
 html.kiosk,
 html.kiosk * {
-  cursor: none !important;
+  cursor: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=') 0 0, none !important;
 }
