@@ -19,3 +19,7 @@ See **[docs/install.md](docs/install.md)** for system dependencies, SDR drivers,
 ## Documentation
 
 Full documentation lives in **[docs/](docs/)**.
+
+## License
+
+Licensed under the Apache License 2.0 — see **[LICENSE](LICENSE)**.
