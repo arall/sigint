@@ -625,10 +625,10 @@ class ServerOrchestrator:
         captures_cfg = self.config.get("captures", [])
 
         # Check if any capture needs root
-        needs_root = any(e["type"] in ("ble", "wifi") for e in captures_cfg)
+        needs_root = any(e["type"] in ("ble", "ubertooth", "wifi") for e in captures_cfg)
         if needs_root and os.geteuid() != 0:
-            print("[WARN] BLE/WiFi captures require root. Run with: sudo python3 sdr.py server")
-            print("       BLE/WiFi captures will be skipped.")
+            print("[WARN] BLE/Ubertooth/WiFi captures require root. Run with: sudo python3 sdr.py server")
+            print("       BLE/Ubertooth/WiFi captures will be skipped.")
 
         for entry in captures_cfg:
             cap_type = entry["type"]

@@ -38,11 +38,23 @@ def test_channel_validation():
     raise AssertionError("invalid advertising channel accepted")
 
 
+def test_ubertooth_is_in_the_root_check():
+    """Ubertooth needs raw USB access, so it must trigger the root warning."""
+    import re
+    path = os.path.join(os.path.dirname(__file__), "..", "..",
+                        "src", "scanners", "server.py")
+    with open(path) as fh:
+        line = next(l for l in fh if "needs_root = any(" in l)
+    types = set(re.findall(r'"(\w+)"', line))
+    assert "ubertooth" in types, f"ubertooth missing from the root check: {types}"
+
+
 def run_tests():
     tests = [
         ("advertisement frame", test_advertisement_frame),
         ("non-advertisement ignored", test_non_advertisement_is_ignored),
         ("channel validation", test_channel_validation),
+        ("ubertooth in root check", test_ubertooth_is_in_the_root_check),
     ]
     failures = 0
     for name, test in tests:

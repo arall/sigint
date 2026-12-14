@@ -60,7 +60,8 @@
       "device_index": 0,
       "channel": 37,
       "parsers": ["apple_continuity", "remoteid_ble"],
-      "_comment": "Use instead of the HCI BLE capture when validating passive RF capture. One Ubertooth channel at a time."
+      "disabled": true,
+      "_comment": "Use instead of the HCI BLE capture when validating passive RF capture. One Ubertooth channel at a time. Disabled by default: running it alongside the 'ble' entry feeds the same persona tracker twice."
     },
     {
       "name": "wifi",
