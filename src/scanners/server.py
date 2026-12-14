@@ -985,7 +985,14 @@ class ServerOrchestrator:
 
         Skips bands already covered by an explicit channel config (matched by
         the 'band' field).  Returns the extended channel list.
+
+        Set ``"auto_voice_bands": false`` on the capture entry to opt out: FM
+        demodulation is much heavier than OOK parsing, so an auto-discovered
+        voice band can saturate a worker that only needs keyfob/TPMS parsers.
         """
+        if not entry.get("auto_voice_bands", True):
+            return channels
+
         from parsers.fm.voice import BAND_PROFILES
 
         half_bw = sr / 2

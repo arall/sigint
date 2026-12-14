@@ -14,6 +14,8 @@
       "sample_rate_mhz": 4,
       "lna_gain": 32,
       "vga_gain": 40,
+      "auto_voice_bands": true,
+      "_comment": "auto_voice_bands (default true) adds fm_voice channels for any band profile that fits in the capture bandwidth. Set it to false on OOK-only captures: FM demodulation is much heavier than keyfob/TPMS parsing and can saturate the worker on its own.",
       "channels": [
         {
           "name": "keyfob",
