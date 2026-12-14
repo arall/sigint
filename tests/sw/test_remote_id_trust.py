@@ -94,6 +94,34 @@ def test_without_remoteid_nothing_is_added():
     assert "trust" not in meta
 
 
+def test_alert_dedup_is_bounded():
+    """A spoofer rotating its ID must not grow _trust_alerted forever."""
+    from parsers.wifi.remote_id import _TRUST_ALERT_MAX
+
+    parser, _ = _parser()
+
+    class _Verdict:
+        verdict = "spoofed"
+        reasons = ("known_spoofer",)
+        spoofer = "test"
+        is_alert = True
+
+    class _Tracker:
+        def ingest(self, *a, **kw):
+            return _Verdict()
+
+    parser._trust = _Tracker()
+    for i in range(_TRUST_ALERT_MAX * 2):
+        parser._check_trust(_spoofer_beacon(), -50, f"drone-{i}", {})
+    assert len(parser._trust_alerted) <= _TRUST_ALERT_MAX, len(parser._trust_alerted)
+
+    # A repeat of the most recent id must still be deduped (not re-alerted)
+    before = len(parser._trust_alerted)
+    last = f"drone-{_TRUST_ALERT_MAX * 2 - 1}"
+    parser._check_trust(_spoofer_beacon(), -50, last, {})
+    assert len(parser._trust_alerted) == before
+
+
 # --- runner ---------------------------------------------------------------
 
 if __name__ == "__main__":

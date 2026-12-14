@@ -13,6 +13,7 @@ Uses the same ODID message parsing as the BLE RemoteID parser.
 
 import json
 import time
+from collections import OrderedDict
 from datetime import datetime
 
 from parsers.base import BaseParser
@@ -45,6 +46,10 @@ NAN_SDF_HEADER = b"\x04\x09\x50\x6f\x9a\x13"
 # NAN service ID of Open Drone ID: first 6 bytes of SHA-256("org.opendroneid.remoteid")
 ODID_NAN_SERVICE_ID = bytes.fromhex("8869199d9209")
 
+# Distinct (drone_id, verdict) pairs kept to suppress repeat trust alerts.
+# Bounded because drone_id follows a spoofer's rotating MAC/ID.
+_TRUST_ALERT_MAX = 512
+
 # WiFi channels (center frequencies)
 WIFI_CHANNELS = {
     1: 2412e6, 2: 2417e6, 3: 2422e6, 4: 2427e6, 5: 2432e6,
@@ -71,7 +76,9 @@ class WiFiRemoteIDParser(BaseParser):
         # Per-MAC spoofing checks across frames (kinematics, counters,
         # clocks, known spoofer formats); see _check_trust.
         self._trust = remoteid.Tracker() if remoteid else None
-        self._trust_alerted = set()
+        # LRU set: a spoofer rotating its MAC would otherwise grow this
+        # without bound over a multi-day run.
+        self._trust_alerted = OrderedDict()
 
     def handle_frame(self, frame):
         """Process a WiFi frame: (packet, channel)."""
@@ -342,10 +349,16 @@ class WiFiRemoteIDParser(BaseParser):
         drone_info["trust_reasons"] = list(verdict.reasons)
         if verdict.spoofer:
             drone_info["spoofer"] = verdict.spoofer
-        if verdict.is_alert and (drone_id, verdict.verdict) not in self._trust_alerted:
-            self._trust_alerted.add((drone_id, verdict.verdict))
-            print(f"  [DRONE-WiFi] {drone_id}  {verdict.verdict.upper()}:"
-                  f" {', '.join(verdict.reasons)}")
+        if verdict.is_alert:
+            key = (drone_id, verdict.verdict)
+            if key in self._trust_alerted:
+                self._trust_alerted.move_to_end(key)
+            else:
+                self._trust_alerted[key] = None
+                if len(self._trust_alerted) > _TRUST_ALERT_MAX:
+                    self._trust_alerted.popitem(last=False)
+                print(f"  [DRONE-WiFi] {drone_id}  {verdict.verdict.upper()}:"
+                      f" {', '.join(verdict.reasons)}")
 
     def _merge_messages(self, messages, mac, rssi, channel):
         """Merge ODID messages into a single drone info dict."""
