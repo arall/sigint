@@ -94,8 +94,15 @@ class KeyfobParser(BaseParser):
         noise_floor_db = result['noise_floor_db']
         snr = result['snr_db']
 
-        # Also check for strong signal (FSK appears as 1-2 big bursts to OOK)
-        is_signal = result['detected'] or snr >= self.DETECTION_SNR_DB
+        # Also check for strong signal (FSK appears as 1-2 big bursts to OOK,
+        # below the 2-burst floor `detect_ook_signal` requires for a keyfob
+        # pattern). Still demand at least one burst that survived the 50 us
+        # pulse-width filter: a bare SNR spike with zero bursts is a noisy
+        # front end, not a transmission. Without this, a node with a high or
+        # uneven noise floor (RTL-SDR sharing a board with the Pi and a LoRa
+        # radio) logs a steady stream of empty `num_bursts: 0` detections.
+        is_signal = result['detected'] or (
+            snr >= self.DETECTION_SNR_DB and result['num_bursts'] >= 1)
 
         if is_signal:
             self._tx_peak_snr = max(self._tx_peak_snr, snr)

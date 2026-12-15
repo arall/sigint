@@ -284,6 +284,52 @@ def test_voice_parser_short_burst():
 
 
 # -----------------------------------------------------------------------
+# Keyfob (OOK) tests
+# -----------------------------------------------------------------------
+
+def test_keyfob_noisy_front_end():
+    """KeyfobParser: a high, uneven noise floor produces zero detections.
+
+    Regression for a field failure: a node whose RTL-SDR shares a board
+    with the Pi and a LoRa radio ran a ~-13 dB noise floor and logged a
+    steady stream of `num_bursts: 0` detections, while two quieter nodes
+    on the same bench logged only real presses. The parser used to treat
+    a bare SNR spike as a transmission; it now also requires at least one
+    burst that survived the 50 us pulse-width filter.
+    """
+    from parsers.ook.keyfob import KeyfobParser
+    from utils.logger import SignalLogger
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        logger = SignalLogger(output_dir=tmpdir, signal_type="keyfob",
+                              device_id="test")
+        sample_rate = 2.048e6
+        parser = KeyfobParser(logger=logger, sample_rate=sample_rate,
+                              center_freq=433.92e6)
+
+        # Noise with occasional large spikes — the shape that fooled the
+        # old `detected or snr >= threshold` condition. Spikes are single
+        # samples, so no burst survives the pulse-width filter.
+        rng = np.random.default_rng(1234)
+        for _ in range(40):
+            n = int(sample_rate * 0.01)
+            iq = (rng.standard_normal(n) + 1j * rng.standard_normal(n)
+                  ).astype(np.complex64) * 0.05
+            for pos in rng.integers(0, n, size=12):
+                iq[pos] *= 60.0
+            parser.handle_frame(iq)
+
+        # Idle long enough for any latched transmission to finalise.
+        time.sleep(parser.TX_HOLDOVER_TIME + 0.1)
+        for _ in range(5):
+            parser.handle_frame(generate_noise(sample_rate, 0.01, 0.05))
+
+        assert parser.detection_count == 0, (
+            f"Noisy front end should yield 0 keyfob detections, "
+            f"got {parser.detection_count}")
+
+
+# -----------------------------------------------------------------------
 # Runner
 # -----------------------------------------------------------------------
 
@@ -295,6 +341,7 @@ def run_tests():
         ("VoiceParser: noise-only → 0 detections", test_voice_parser_noise_only),
         ("VoiceParser: leakage → 0 on adjacent", test_voice_parser_leakage),
         ("VoiceParser: short burst → filtered", test_voice_parser_short_burst),
+        ("Keyfob: noisy front end → 0 detections", test_keyfob_noisy_front_end),
     ]
 
     print("=" * 60)
