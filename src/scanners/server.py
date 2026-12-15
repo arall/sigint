@@ -597,8 +597,17 @@ class ServerOrchestrator:
                 from server.agent_manager import AgentManager
                 from utils import db as _db_helper
                 port = meshcfg.get("port")
+                host = meshcfg.get("host")
                 channel_index = int(meshcfg.get("channel_index", 0))
-                self._meshlink = MeshLink.from_serial(port=port, channel_index=channel_index)
+                if host:
+                    # SPI LoRa HAT driven by a local meshtasticd — no tty.
+                    tcp_port = int(meshcfg.get("tcp_port", 4403))
+                    self._meshlink = MeshLink.from_tcp(
+                        host=host, channel_index=channel_index,
+                        port_number=tcp_port)
+                    port = f"{host}:{tcp_port}"
+                else:
+                    self._meshlink = MeshLink.from_serial(port=port, channel_index=channel_index)
                 detections_db = _db_helper.default_db_path(self._output_dir)
                 state_dir = os.path.join(self._output_dir, "agents_state")
                 self._agent_manager = AgentManager(

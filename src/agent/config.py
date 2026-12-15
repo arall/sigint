@@ -14,6 +14,11 @@ DEFAULT_CONF_PATH = "configs/agent.json"
 class AgentConfig:
     agent_id: str
     meshtastic_port: Optional[str]
+    # Set instead of meshtastic_port when the radio is driven by a local
+    # meshtasticd over its TCP API (SPI LoRa HATs — HackerGadgets RPI-AIO,
+    # MeshAdv, RAK6421 — have no USB-CDC port). Usually "localhost".
+    meshtastic_host: Optional[str] = None
+    meshtastic_tcp_port: int = 4403
     mesh_channel_index: int = 0
     state_dir: str = "/var/lib/sigint"
     gps_port: Optional[str] = None
@@ -36,6 +41,8 @@ class AgentConfig:
         return cls(
             agent_id=data.get("agent_id") or os.environ.get("SIGINT_AGENT_ID", "N00"),
             meshtastic_port=data.get("meshtastic_port") or os.environ.get("SIGINT_MESHTASTIC_PORT"),
+            meshtastic_host=data.get("meshtastic_host") or os.environ.get("SIGINT_MESHTASTIC_HOST"),
+            meshtastic_tcp_port=int(data.get("meshtastic_tcp_port", 4403)),
             mesh_channel_index=int(data.get("mesh_channel_index", 0)),
             state_dir=data.get("state_dir", "/var/lib/sigint"),
             gps_port=data.get("gps_port"),

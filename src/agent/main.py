@@ -22,6 +22,9 @@ def run(argv=None) -> int:
                     help="Override state dir (defaults from config)")
     ap.add_argument("--meshtastic-port", default=None,
                     help="Override meshtastic serial port")
+    ap.add_argument("--meshtastic-host", default=None,
+                    help="Connect to a local meshtasticd over TCP instead of "
+                         "a serial radio (e.g. 'localhost' for an SPI LoRa HAT)")
     ap.add_argument("--agent-id", default=None,
                     help="Override agent id")
     ap.add_argument("--gps-port", default=None,
@@ -32,9 +35,11 @@ def run(argv=None) -> int:
     agent_id = args.agent_id or cfg.agent_id
     state_dir = args.state_dir or cfg.state_dir
     port = args.meshtastic_port or cfg.meshtastic_port
+    host = args.meshtastic_host or cfg.meshtastic_host
     gps_port = args.gps_port or cfg.gps_port
-    if not port:
-        print("ERROR: meshtastic_port not configured", file=sys.stderr)
+    if not port and not host:
+        print("ERROR: neither meshtastic_port nor meshtastic_host configured",
+              file=sys.stderr)
         return 2
 
     # GPS is owned by the scanner subprocess (see ScannerManager.start).
@@ -42,7 +47,14 @@ def run(argv=None) -> int:
     # agent itself does not open the port — detections carry lat/lon
     # stamped by the scanner's logger, and DET messages forward them.
 
-    link = MeshLink.from_serial(port=port, channel_index=cfg.mesh_channel_index)
+    if host:
+        # SPI LoRa HAT: meshtasticd owns the SX1262, we talk to its TCP API.
+        link = MeshLink.from_tcp(host=host,
+                                 channel_index=cfg.mesh_channel_index,
+                                 port_number=cfg.meshtastic_tcp_port)
+    else:
+        link = MeshLink.from_serial(port=port,
+                                    channel_index=cfg.mesh_channel_index)
 
     # Optional: derive position from the meshtastic radio's own GPS (e.g.
     # T-Echo / Heltec Wireless Tracker), or write a static surveyed
@@ -93,7 +105,7 @@ def run(argv=None) -> int:
 
     cfg_snapshot = {
         "mesh_channel_index": cfg.mesh_channel_index,
-        "meshtastic_port": port,
+        "meshtastic_port": port or f"tcp://{host}:{cfg.meshtastic_tcp_port}",
         "gps_port": gps_port or "",
         "state_dir": state_dir,
         "version": "0.1",

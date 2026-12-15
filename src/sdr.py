@@ -1101,6 +1101,9 @@ Examples:
                               help="Path to agent.json")
     agent_parser.add_argument("--state-dir", default=None)
     agent_parser.add_argument("--meshtastic-port", default=None)
+    agent_parser.add_argument("--meshtastic-host", default=None,
+                              help="Talk to a local meshtasticd over TCP "
+                                   "instead of a serial radio (SPI LoRa HAT)")
     agent_parser.add_argument("--agent-id", default=None)
 
     # Replay a recorded detection .db over the C2 path as if from a live
@@ -1862,6 +1865,7 @@ def _dispatch_scanner(args):
         if args.config: argv += ["--config", args.config]
         if args.state_dir: argv += ["--state-dir", args.state_dir]
         if args.meshtastic_port: argv += ["--meshtastic-port", args.meshtastic_port]
+        if args.meshtastic_host: argv += ["--meshtastic-host", args.meshtastic_host]
         if args.agent_id: argv += ["--agent-id", args.agent_id]
         # Forward the top-level --gps-port only when --gps was explicitly set,
         # so the default "/dev/ttyACM0" doesn't silently override agent.json.
@@ -2314,11 +2318,17 @@ def _run_replay_c2(args):
     from comms.meshlink import MeshLink
     cfg = AgentConfig.load(args.config)
     port = args.meshtastic_port or cfg.meshtastic_port
-    if not port:
+    if not port and not cfg.meshtastic_host:
         print("ERROR: meshtastic_port not configured (pass --meshtastic-port "
               "or set it in agent.json)", file=sys.stderr)
         sys.exit(2)
-    link = MeshLink.from_serial(port=port, channel_index=cfg.mesh_channel_index)
+    if port:
+        link = MeshLink.from_serial(port=port,
+                                    channel_index=cfg.mesh_channel_index)
+    else:
+        link = MeshLink.from_tcp(host=cfg.meshtastic_host,
+                                 channel_index=cfg.mesh_channel_index,
+                                 port_number=cfg.meshtastic_tcp_port)
 
     print(f"Replaying {args.db} as agent={args.agent_id} "
           f"at {args.rate:.1f} DET/s (Ctrl+C to stop)")
